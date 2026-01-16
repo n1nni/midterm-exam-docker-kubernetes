@@ -1,0 +1,61 @@
+# 1. BUILD DOCKER IMAGE
+cd app
+docker build -t python-app:latest .
+cd ..
+
+# 2. APPLY ALL KUBERNETES MANIFESTS
+kubectl apply -f k8s/
+
+# 3. VERIFY DEPLOYMENT
+kubectl get all -n midterm
+
+# Output:
+# NAME                              READY   STATUS    RESTARTS   AGE
+# pod/mysql-59cd847464-b5qt9        1/1     Running   0          5m22s
+# pod/python-app-79d9dcc9c8-245sj   1/1     Running   0          77s
+# pod/python-app-79d9dcc9c8-t98ms   1/1     Running   0          77s
+# 
+# NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+# service/mysql        ClusterIP   10.108.170.70   <none>        3306/TCP   15m
+# service/python-app   ClusterIP   10.99.232.123   <none>        80/TCP     15m
+# 
+# NAME                         READY   UP-TO-DATE   AVAILABLE   AGE
+# deployment.apps/mysql        1/1     1            1           75s
+# deployment.apps/python-app   2/2     2            2           15m
+
+# 4. TEST WITH PORT-FORWARDING
+# In Terminal 1 (port-forwarding):
+kubectl port-forward -n midterm service/python-app 8080:80
+
+# In Terminal 2 (testing):
+curl http://localhost:8080/health
+# Response: {"status":"ok"}
+
+curl http://localhost:8080/db
+# Response: {"db":"ok","result":1}
+
+# 5. TEST WITH INGRESS (optional)
+# Install ingress controller:
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.8.1/deploy/static/provider/cloud/deploy.yaml
+
+# Add to hosts file:
+# 127.0.0.1 midterm.local
+
+# Test:
+curl http://midterm.local/health
+curl http://midterm.local/db
+
+# 6. VERIFY CONFIGMAPS AND SECRETS
+kubectl get configmaps -n midterm
+kubectl get secrets -n midterm
+
+# 7. CHECK LOGS (for verification)
+kubectl logs -n midterm deployment/mysql
+kubectl logs -n midterm deployment/python-app
+
+# 8. CLEANUP COMMANDS
+kubectl delete -f k8s/
+kubectl delete namespace midterm
+
+# Remove from hosts file:
+# (Get-Content C:\Windows\System32\drivers\etc\hosts) | Where-Object { $_ -notmatch 'midterm.local' } | Set-Content C:\Windows\System32\drivers\etc\hosts
